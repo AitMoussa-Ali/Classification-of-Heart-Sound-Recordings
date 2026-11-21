@@ -4,6 +4,12 @@ Data_pre_processing/Data_pipeline.py
 Data_pre_processing/Signal_treatement.py
 Data_pre_processing/data_cleaning.py
 Models/MIL1D.py
+Models/MIL1D_128.py
+Models/TimeMIL/Attention.py
+Models/TimeMIL/feature_extractor.py
+Models/TimeMIL/rope.py
+Models/TimeMIL/timemil.py
+Models/TimeMIL/transformerBlock.py
 Tracking/mlflow_config.py
 Training/Early_stopping.py
 Training/Train_model.py

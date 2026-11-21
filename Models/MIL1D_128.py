@@ -3,6 +3,7 @@ import torch
 import torch.nn.functional as F
 
 class Mil_classifier_128(nn.Module) :
+    
     def __init__(self):
         # signal = [[],[],[]] = 1
         super(Mil_classifier_128, self).__init__()
@@ -29,7 +30,7 @@ class Mil_classifier_128(nn.Module) :
     def forward(self, x : torch.tensor):
         # Input: [B, N, L]
         B, N, L = x.shape
-       
+        print(N)
         # Treat every segment as an individual signal.
         # [B, N, L] -> [B*N, 1, L]
         x = x.reshape(B * N, 1, L)
@@ -45,13 +46,13 @@ class Mil_classifier_128(nn.Module) :
         x = self.dropout3(F.relu(x))
 
         x = self.gap(x).squeeze(-1)
-
+        print(x.shape)
         x = x.mean(dim = 0)
         x = F.relu(self.fc1(x))
 
         
         x = self.fc2(x)
-
+        print(x.shape)
         return x
 
         # x = x.max(dim=0).values
