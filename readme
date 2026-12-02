@@ -1,0 +1,95 @@
+# Heart Sound Classification Using CNN-Attention MIL
+
+## 1. Project Overview
+
+This project aims to classify Phonocardiogram (PCG) recordings into two categories:
+
+- **Normal**
+- **Abnormal**
+
+The proposed approach combines **MFCC feature extraction, a 2D CNN, and Attention-based Multiple Instance Learning (MIL)** using the PhysioNet/CinC Challenge 2016 dataset.
+
+## 2. Dataset Preparation
+
+The recordings are divided into 5-second segments.
+
+| Dataset | Recordings | Segments |
+|---|---:|---:|
+| Training | 1,099 | 4,221 |
+| Validation | 301 | 1,132 |
+| Test | 2,141 | 8,794 |
+
+MFCC features are extracted using Librosa with the following parameters:
+
+- Sample rate: 2,000 Hz
+- Number of MFCC coefficients: 13
+- `n_fft`: 512
+- `hop_length`: 128
+- Segment duration: 5 seconds
+
+Each segment is represented by a **(13, 79)** MFCC matrix.
+
+## 3. Multiple Instance Learning (MIL)
+
+Each complete recording is considered a *bag*, while its 5-second segments are considered *instances*.
+
+A custom PyTorch Dataset (`PCGMILDataset`) was implemented to group segments by recording and assign recording-level labels.
+
+Preprocessed data is saved as pickle files in `Processed_Data/`.
+
+## 4. Model Architecture
+
+The first model combines three components:
+
+1. **2D CNN:** extracts 64-dimensional feature vectors from each MFCC segment.
+2. **Attention MIL:** assigns attention weights to segments and computes a weighted representation of the complete recording.
+3. **Classifier:** predicts Normal or Abnormal.
+
+The model is trained at recording level using Adam and CrossEntropyLoss.
+
+## 5. First Results
+
+After 30 training epochs:
+
+| Metric | Training | Validation |
+|---|---:|---:|
+| Accuracy | 86.90% | 77.08% |
+| Loss | 0.2972 | 0.4814 |
+
+Validation classification report:
+
+| Class | Precision | Recall | F1-score |
+|---|---:|---:|---:|
+| Normal | 79.14% | 73.33% | 76.12% |
+| Abnormal | 75.31% | 80.79% | 77.96% |
+
+The results suggest possible overfitting. Further experiments are needed to improve generalization.
+
+*The test set has not yet been used.*
+
+## 6. Project Structure
+
+```text
+├── Dataset/
+├── Processed_Data/
+├── Notebooks/
+│   ├── 01_Preprocessing_PCG.ipynb
+│   └── 02_Data_Preparation_CNN_MIL.ipynb
+├── Model/
+│   └── 03_Model_CNN_MIL.ipynb
+└── README.md
+```
+
+Large `.pkl` files are excluded from GitHub due to file size limitations.
+
+## 7. Next Steps
+
+- Compare Attention MIL with Mean Pooling and Max Pooling.
+- Analyze attention weights.
+- Improve model generalization.
+- Evaluate the final model on the test set.
+- Explore model compression and embedded deployment under the project's energy constraints.
+
+## Technologies
+
+Python · PyTorch · Librosa · NumPy · Pandas · Matplotlib · Scikit-learn

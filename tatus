@@ -1,0 +1,12 @@
+[33m76edaf4[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/CNN-2D-MFCC[m[33m)[m chore: exclude large processed data files
+[33m487793d[m data: add preprocessed MFCC and MIL datasets
+[33md5c257b[m[33m ([m[1;31morigin/feature/CNN-2D-MFCC[m[33m)[m   first CNN-Attention MIL model
+[33m23d7712[m  data preparation using MIL
+[33m28a3881[m data pre processing using MFCC
+[33m0159a7c[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m Merge pull request #1 from AitMoussa-Ali/Ali-MIL
+[33m6d1f93a[m Base line prototype
+[33m6e3bc75[m[33m ([m[1;31morigin/Ali[m[33m)[m Building the MIL
+[33m35da669[m adding signal decomposition
+[33m372e8da[m adding data viz
+[33m7a10fde[m[33m ([m[1;31morigin/hayat[m[33m)[m setting up the project version 2
+[33me0c2b36[m setting up the project
