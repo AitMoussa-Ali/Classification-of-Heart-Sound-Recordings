@@ -10,7 +10,7 @@ class PCGDataset(Dataset):
 
     def __len__(self):
         return len(self.bags)
-
+ 
     def __getitem__(self, idx):
 
         bag = torch.as_tensor(
@@ -20,14 +20,14 @@ class PCGDataset(Dataset):
 
         return bag, label
 
-def build_data_loaders(dataset, train_index, test_index):
+def build_data_loaders(dataset, train_index, test_index, *, shuffle_train=False):
   training_dataset = Subset(dataset, train_index.tolist())
   valid_dataset = Subset(dataset, test_index.tolist())
   #Building the train loader
   train_loader = DataLoader(
       training_dataset,
       batch_size=1,
-      shuffle=False
+      shuffle=shuffle_train
   )
   #Building the validation loader
   valid_loader = DataLoader(

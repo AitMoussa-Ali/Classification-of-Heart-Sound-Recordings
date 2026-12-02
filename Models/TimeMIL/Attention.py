@@ -2,6 +2,7 @@ import torch.nn as nn
 import torch
 import torch.nn.functional as F
 import math
+from Models.TimeMIL.rope import RotaryEmbedding
 
 class AttentionBlock(nn.Module):
     
@@ -14,26 +15,50 @@ class AttentionBlock(nn.Module):
         self.query = nn.Linear(n_embed, n_embed)
         self.value = nn.Linear(n_embed, n_embed)
         self.wo = nn.Linear(n_embed, n_embed)
+        self.rope = RotaryEmbedding(self.size_attention)
 
+    
     def forward(self, x):
-
-        k = self.key(x) #(batch_size, block_size, n_embed)
+    
+        k = self.key(x)
         q = self.query(x)
         v = self.value(x)
-
-        k = k.reshape(x.shape[0], x.shape[1], self.n_head, self.size_attention).transpose(1, 2)
-        q = q.reshape(x.shape[0], x.shape[1], self.n_head, self.size_attention).transpose(1, 2)
-        v = v.reshape(x.shape[0], x.shape[1], self.n_head, self.size_attention).transpose(1, 2)
-        
-        T = x.shape[1]
-
+    
+        k = k.reshape(
+            x.shape[0], x.shape[1],
+            self.n_head, self.size_attention
+        ).transpose(1, 2)
+    
+        q = q.reshape(
+            x.shape[0], x.shape[1],
+            self.n_head, self.size_attention
+        ).transpose(1, 2)
+    
+        v = v.reshape(
+            x.shape[0], x.shape[1],
+            self.n_head, self.size_attention
+        ).transpose(1, 2)
+    
+        # Apply RoPE to Query and Key
+        q, k = self.rope(q, k)
+    
+        # Scaled dot-product attention
         scores = torch.matmul(q, k.transpose(-2, -1))
         scores = scores / math.sqrt(self.size_attention)
-
+    
         attention_weights = torch.softmax(scores, dim=-1)
-        
-        qkv = torch.matmul(attention_weights, v) #(batch_size, n_head, block_size, size_attention)
-
-        qkv = qkv.transpose(1, 2).contiguous().reshape(x.shape[0], x.shape[1], self.n_head * self.size_attention)
-
-        return self.wo(qkv)
+    
+        output = torch.matmul(attention_weights, v)
+    
+        output = (
+            output.transpose(1, 2)
+            .contiguous()
+            .reshape(
+                x.shape[0],
+                x.shape[1],
+                self.n_head * self.size_attention
+            )
+        )
+    
+        return self.wo(output)
+    

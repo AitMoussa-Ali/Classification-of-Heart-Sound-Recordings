@@ -1,0 +1,27 @@
+artifact_path: file:c:/Users/aliai/Desktop/M2 I2A/Optimisation des modeles - Ouzar/Projet/Base_line/mlruns/0/models/m-828bdf6137f34ee2a99d9e4d88e3e0cd/artifacts
+flavors:
+  python_function:
+    config:
+      device: null
+    data: data
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pytorch
+    pickle_module_name: mlflow.pytorch.pickle_module
+    python_version: 3.13.16
+  pytorch:
+    code: null
+    model_data: data
+    pytorch_version: 2.11.0+cu128
+mlflow_version: 3.18.0
+model_id: m-828bdf6137f34ee2a99d9e4d88e3e0cd
+model_size_bytes: 4353873
+model_uuid: m-828bdf6137f34ee2a99d9e4d88e3e0cd
+prompts: null
+run_id: 5648f21d8d124422b487cbac4072dbc0
+saved_input_example_info:
+  artifact_path: input_example.json
+  serving_input_path: serving_input_example.json
+  type: ndarray
+utc_time_created: '2026-12-02 18:14:30.195912'

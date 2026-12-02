@@ -1,29 +1,68 @@
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
 from Data_pre_processing.data_cleaning import data_cleaning, split_train_test
 from Data_pre_processing.Signal_treatement import split_signals_and_build
-import numpy as np
 
 
-def upload_data(segment_duration : int):
-    counts, data = data_cleaning()
+RECORDING_KEY = ["folder name", "file"]
+APPENDIX = Path(__file__).resolve().parents[1] / "Dataset" / "annotations" / "Online_Appendix_training_set.csv"
 
-    data = data.reset_index(drop=True)
 
-    data_training, data_testing = split_train_test(data=data)
+def build_recording_bags(records, segments):
+    """Return bags and labels in annotation order using the composite recording key."""
+    groups = segments.groupby(RECORDING_KEY, sort=False)
+    if records.duplicated(RECORDING_KEY).any() or len(groups) != len(records):
+        raise ValueError("Expected exactly one bag per annotated recording.")
+    if not records["class"].isin([-1, 1]).all():
+        raise ValueError("Expected normal (-1) and abnormal (1) annotation classes.")
 
-    #Applying the split to the training set
-    data_training_splited = split_signals_and_build(data=data_training, segment_duration=segment_duration)
+    bags = []
+    for folder, name, label in records[[*RECORDING_KEY, "class"]].itertuples(index=False, name=None):
+        key = (folder, name)
+        if key not in groups.indices:
+            raise ValueError(f"No windows for {folder}/{name}.")
+        group = groups.get_group(key)
+        if not group["class"].eq(label).all():
+            raise ValueError(f"Window labels disagree with the annotation for {folder}/{name}.")
+        bags.append(np.stack(group.sort_values("start_sample")["signal"]).astype(np.float32))
+    return bags, records["class"].eq(1).to_numpy(dtype=np.int64)
 
-    signals_dict = data_training_splited.groupby('file')['signal'].apply(lambda x: np.array(x.tolist())).to_dict()
-    dataset_training_x = (list(signals_dict.values()))
-    dataset_training_y = np.int32(data_training.iloc[:,1].values)
-    dataset_training_y = (dataset_training_y > 0).astype(np.int64)
 
-    #Applying the split to the test set
-    data_test_splited = split_signals_and_build(data=data_testing, segment_duration=5)
-    signals_dict_test = data_test_splited.groupby('file')['signal'].apply(lambda x: np.array(x.tolist())).to_dict()
-    dataset_testing_x = (list(signals_dict_test.values()))
-    dataset_testing_y = np.int32(data_testing.iloc[:,1].values)
-    dataset_testing_y = (dataset_testing_y > 0).astype(np.int64)
+def recording_subject_groups(records):
+    """Group explicit subject IDs and the inferred C/S identifiers in training-a."""
+    columns = ["Database", "Challenge record name", "Subject ID", "Original record name"]
+    appendix = pd.read_csv(APPENDIX, usecols=columns, dtype=str, keep_default_na=False)
+    appendix = appendix.apply(lambda column: column.str.strip())
+    lookup = appendix.set_index(columns[:2], verify_integrity=True)[columns[2:]]
+    groups = []
+    sources = []
+    for folder, name in records[RECORDING_KEY].itertuples(index=False, name=None):
+        subject, original = lookup.loc[(folder, name)] if (folder, name) in lookup.index else ("", "")
+        inferred = re.fullmatch(r"(C\d+)S\d+", original) if folder == "training-a" else None
+        if subject:
+            groups.append(f"{folder}:subject:{subject}")
+            sources.append("explicit")
+        elif inferred:
+            groups.append(f"{folder}:subject:{inferred[1]}")
+            sources.append("inferred")
+        else:
+            groups.append(f"{folder}:recording:{name}")
+            sources.append("recording")
+    return np.asarray(groups), np.asarray(sources)
 
-    return (dataset_training_x, dataset_training_y), (dataset_testing_x, dataset_testing_y)
 
+def upload_data(segment_duration: int, overlap: float = 2.5, *, include_groups=False):
+    _, records = data_cleaning()
+    development, held_out = split_train_test(records)
+    partitions = []
+    for partition in (development, held_out):
+        segments = split_signals_and_build(partition, segment_duration=segment_duration, overlap=overlap)
+        partitions.append(build_recording_bags(partition, segments))
+    if include_groups:
+        groups, _ = recording_subject_groups(development)
+        return (*partitions, groups)
+    return tuple(partitions)

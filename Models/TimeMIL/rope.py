@@ -3,42 +3,52 @@ import torch
 import torch.nn as nn
 import math
 
-class SinusoidalPositionalEncoding(nn.Module):
 
-    def __init__(self, d_model=128):
+class RotaryEmbedding(nn.Module):
+
+    def __init__(self, dim, base=10000):
         super().__init__()
 
-        self.d_model = d_model
+        assert dim % 2 == 0, "Head dimension must be even"
 
-    def forward(self, x):
+        inv_freq = 1.0 / (
+            base ** (
+                torch.arange(0, dim, 2).float() / dim
+            )
+        )
 
-        # x: (B, N, D)
+        self.register_buffer("inv_freq", inv_freq)
 
-        B, N, D = x.shape
+    def rotate_half(self, x):
+
+        x = x.reshape(*x.shape[:-1], -1, 2)
+
+        x1 = x[..., 0]
+        x2 = x[..., 1]
+
+        return torch.stack((-x2, x1), dim=-1).flatten(-2)
+
+    def forward(self, q, k):
+
+        # q, k: [B, H, T, head_dim]
+
+        T = q.shape[-2]
 
         positions = torch.arange(
-            N,
-            device=x.device
-        ).unsqueeze(1)
-
-        div_term = torch.exp(
-            torch.arange(
-                0, D, 2,
-                device=x.device
-            ) * (-math.log(10000.0) / D)
+            T,
+            device=q.device,
+            dtype=self.inv_freq.dtype
         )
 
-        pe = torch.zeros(
-            N, D,
-            device=x.device
-        )
+        freqs = torch.outer(positions, self.inv_freq)
 
-        pe[:, 0::2] = torch.sin(
-            positions * div_term
-        )
+        # [T, head_dim]
+        angles = freqs.repeat_interleave(2, dim=-1)
 
-        pe[:, 1::2] = torch.cos(
-            positions * div_term
-        )
+        cos = angles.cos()[None, None, :, :]
+        sin = angles.sin()[None, None, :, :]
 
-        return x + pe.unsqueeze(0)
+        q = q * cos + self.rotate_half(q) * sin
+        k = k * cos + self.rotate_half(k) * sin
+
+        return q, k

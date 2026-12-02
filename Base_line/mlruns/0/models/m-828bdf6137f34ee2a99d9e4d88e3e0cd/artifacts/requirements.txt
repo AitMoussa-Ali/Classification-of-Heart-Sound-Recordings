@@ -1,0 +1,7 @@
+mlflow==3.18.0
+cloudpickle==3.1.2
+heart-desease-detection==0.1.0
+numpy==2.5.2
+pandas==3.0.6
+torch==2.11.0
+tqdm==4.70.1
