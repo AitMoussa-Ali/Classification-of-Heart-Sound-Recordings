@@ -26,15 +26,27 @@ def z_score_normalization(signal, eps=1e-8):
 
     return signal
 
+def min_max_normalization(signal):
+    shifted = signal - signal.min()
+    amplitude_range = shifted.max()
+    if amplitude_range == 0:
+        return shifted
+    return shifted / amplitude_range
+
+
 def split_signals_and_build(
     data: pd.DataFrame, segment_duration: int = 5, expected_sample_rate: int = 2000,
-    overlap: float = 2.5, *, tail_rule: str = "end_aligned",
+    overlap: float = 2.5, *, tail_rule: str = "end_aligned", normalisation: str = "z-score",
 ):
-    """Keep full windows and cover the tail with a window ending at the last sample."""
+    """Normalise each filtered recording before extracting its windows."""
     if segment_duration <= 0 or not 0 <= overlap < segment_duration:
         raise ValueError("Overlap must be nonnegative and shorter than a positive window.")
     if tail_rule not in {"end_aligned", "legacy"}:
         raise ValueError(f"Unknown tail rule: {tail_rule}")
+    normalizers = {"z-score": z_score_normalization, "min-max": min_max_normalization}
+    if normalisation not in normalizers:
+        raise ValueError(f"Unknown normalisation: {normalisation!r}. Choose 'z-score' or 'min-max'.")
+    normalize = normalizers[normalisation]
 
     segment_size = segment_duration * expected_sample_rate
     overlap_size = int(overlap * expected_sample_rate)
@@ -65,7 +77,7 @@ def split_signals_and_build(
         )
 
         # 2. Recording-level normalization
-        signal = z_score_normalization(signal)
+        signal = normalize(signal)
 
         if tail_rule == "legacy":
             starts = range(0, len(signal), hop)

@@ -19,11 +19,15 @@ class UploadDataTests(unittest.TestCase):
         )
         window_settings = []
 
-        def fake_split_signals_and_build(data, segment_duration, overlap):
-            window_settings.append((segment_duration, overlap))
+        def fake_split_signals_and_build(data, segment_duration, overlap, normalisation):
+            window_settings.append((segment_duration, overlap, normalisation))
             return data.assign(start_sample=0, signal=[np.zeros(1) for _ in range(len(data))])
 
         with (
+            patch(
+                "Data_pre_processing.Data_pipeline.split_train_test",
+                return_value=(data.iloc[:1], data.iloc[1:]),
+            ),
             patch(
                 "Data_pre_processing.Data_pipeline.data_cleaning",
                 return_value=([], data),
@@ -33,9 +37,22 @@ class UploadDataTests(unittest.TestCase):
                 side_effect=fake_split_signals_and_build,
             ),
         ):
-            upload_data(segment_duration=3, overlap=1.5)
+            upload_data(segment_duration=3, overlap=1.5, normalisation="min-max")
 
-        self.assertEqual(window_settings, [(3, 1.5), (3, 1.5)])
+        self.assertEqual(window_settings, [(3, 1.5, "min-max"), (3, 1.5, "min-max")])
+
+    def test_min_max_uses_recording_range_before_windowing(self):
+        records = pd.DataFrame({
+            "folder name": ["training-b"], "file": ["recording"], "class": [1], "sure": [1],
+        })
+        signal = np.linspace(-2, 6, 4000)
+        with (
+            patch("Data_pre_processing.Signal_treatement.sf.read", return_value=(signal, 2000)),
+            patch("Data_pre_processing.Signal_treatement.bandpass_filter", return_value=signal),
+        ):
+            segments = split_signals_and_build(records, segment_duration=1, overlap=0, normalisation="min-max")
+
+        np.testing.assert_allclose(np.concatenate(segments["signal"]), np.linspace(0, 1, 4000))
 
     def test_bags_follow_annotation_order_with_reused_file_names(self):
         records = pd.DataFrame({

@@ -12,6 +12,8 @@ RECORDING_KEY = ["folder name", "file"]
 APPENDIX = Path(__file__).resolve().parents[1] / "Dataset" / "annotations" / "Online_Appendix_training_set.csv"
 
 
+# Cette fonction permet de construire les bags et les labels à partir des enregistrements et des segments.
+# chaque bag est retrouvé explicitement par dossier et fichier. La fonction signale notamment une annotation dupliquée, un enregistrement sans fenêtres ou une classe incohérente.
 def build_recording_bags(records, segments):
     """Return bags and labels in annotation order using the composite recording key."""
     groups = segments.groupby(RECORDING_KEY, sort=False)
@@ -55,12 +57,18 @@ def recording_subject_groups(records):
     return np.asarray(groups), np.asarray(sources)
 
 
-def upload_data(segment_duration: int, overlap: float = 2.5, *, include_groups=False):
+def upload_data(
+    segment_duration: int, overlap: float = 2.5, *, include_groups=False,
+    normalisation: str = "z-score",
+):
     _, records = data_cleaning()
     development, held_out = split_train_test(records)
     partitions = []
     for partition in (development, held_out):
-        segments = split_signals_and_build(partition, segment_duration=segment_duration, overlap=overlap)
+        segments = split_signals_and_build(
+            partition, segment_duration=segment_duration, overlap=overlap,
+            normalisation=normalisation,
+        )
         partitions.append(build_recording_bags(partition, segments))
     if include_groups:
         groups, _ = recording_subject_groups(development)
