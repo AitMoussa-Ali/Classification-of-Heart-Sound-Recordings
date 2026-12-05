@@ -1,0 +1,36 @@
+artifact_path: file:c:/Users/aliai/Desktop/M2 I2A/Optimisation des modeles - Ouzar/Projet/Base_line/mlruns/0/models/m-f4db53fbf7c144ffba30649ae4159815/artifacts
+flavors:
+  python_function:
+    code: code
+    config:
+      device: null
+    data: data
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.pytorch
+    pickle_module_name: mlflow.pytorch.pickle_module
+    python_version: 3.13.16
+  pytorch:
+    code: code
+    model_data: data
+    pytorch_version: 2.11.0+cu128
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: m-f4db53fbf7c144ffba30649ae4159815
+model_size_bytes: 17845558
+model_uuid: m-f4db53fbf7c144ffba30649ae4159815
+prompts: null
+run_id: c4dd13c895d64422bd217c32c12b7a6d
+saved_input_example_info:
+  artifact_path: input_example.json
+  serving_input_path: serving_input_example.json
+  type: ndarray
+signature:
+  inputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float32", "shape": [-1, -1,
+    3000]}}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float32", "shape": [-1,
+    1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-05 20:41:56.762902'

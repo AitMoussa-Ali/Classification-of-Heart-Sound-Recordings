@@ -1,9 +1,10 @@
 import numpy as np
 import pandas as pd
 from pathlib import Path
+from math import gcd
 import soundfile as sf
 
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, resample_poly, sosfiltfilt
 
 def bandpass_filter(signal, lowcut=25, highcut=400, fs=2000, order=4):
     sos = butter(
@@ -31,14 +32,15 @@ def min_max_normalization(signal):
     amplitude_range = shifted.max()
     if amplitude_range == 0:
         return shifted
-    return shifted / amplitude_range
+    return 2 * (shifted / amplitude_range) - 1
 
 
 def split_signals_and_build(
     data: pd.DataFrame, segment_duration: int = 5, expected_sample_rate: int = 2000,
     overlap: float = 2.5, *, tail_rule: str = "end_aligned", normalisation: str = "z-score",
+    target_sample_rate: int | None = None,
 ):
-    """Normalise each filtered recording before extracting its windows."""
+    """Filter, optionally resample, and normalise each recording before windowing."""
     if segment_duration <= 0 or not 0 <= overlap < segment_duration:
         raise ValueError("Overlap must be nonnegative and shorter than a positive window.")
     if tail_rule not in {"end_aligned", "legacy"}:
@@ -48,8 +50,15 @@ def split_signals_and_build(
         raise ValueError(f"Unknown normalisation: {normalisation!r}. Choose 'z-score' or 'min-max'.")
     normalize = normalizers[normalisation]
 
-    segment_size = segment_duration * expected_sample_rate
-    overlap_size = int(overlap * expected_sample_rate)
+    if target_sample_rate is None:
+        target_sample_rate = expected_sample_rate
+    if not 800 < target_sample_rate <= expected_sample_rate:
+        raise ValueError("Target sample rate must exceed 800 Hz and be no higher than the input rate.")
+    divisor = gcd(expected_sample_rate, target_sample_rate)
+    up = target_sample_rate // divisor
+    down = expected_sample_rate // divisor
+    segment_size = segment_duration * target_sample_rate
+    overlap_size = int(overlap * target_sample_rate)
     hop = segment_size - overlap_size
     
     segments_data = []
@@ -73,10 +82,14 @@ def split_signals_and_build(
             signal,
             lowcut=25,
             highcut=400,
-            fs=expected_sample_rate
+            fs=sample_rate
         )
 
-        # 2. Recording-level normalization
+        # 2. Polyphase resampling applies an anti-aliasing low-pass before decimation.
+        if up != down:
+            signal = resample_poly(signal, up, down)
+
+        # 3. Recording-level normalization
         signal = normalize(signal)
 
         if tail_rule == "legacy":

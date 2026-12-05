@@ -3,7 +3,10 @@ import mlflow.pytorch as mlp
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-import tempfile, os, copy
+import copy
+import os
+import tempfile
+from pathlib import Path
 import torch
 
 from sklearn.metrics import (   
@@ -29,11 +32,52 @@ class TrainModel:
         self.valid_loader = valid_loader
         self.start_epoch = start_epoch
         self.number_epochs = number_epochs
-        self.checkpoint_path = checkpoint_path
+        self.checkpoint_path = Path(checkpoint_path)
+        self.last_checkpoint_path = self.checkpoint_path.with_suffix(".last.pt")
+        self._resume_checkpoint = None
         self.patience = patience
         self.min_delta = min_delta
         self.method = method
         self.threeshold = threeshold
+
+    def load_checkpoint(self, path, *, fold, reset_early_stopping=False):
+        """Restore a last-epoch checkpoint or a legacy best checkpoint."""
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+        if checkpoint["fold"] != fold:
+            raise ValueError(f"Checkpoint belongs to fold {checkpoint['fold']}, not fold {fold}.")
+        optimizer_name = type(self.optimizer).__name__
+        if checkpoint.get("optimizer_name", optimizer_name) != optimizer_name:
+            raise ValueError("Build the same optimizer before resuming training.")
+
+        self.model.load_state_dict(checkpoint["model_state_dict"])
+        self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        self.start_epoch = checkpoint["epoch"]
+        self._resume_checkpoint = checkpoint
+        if reset_early_stopping:
+            self._resume_checkpoint.pop("early_stopping", None)
+        return self.start_epoch
+
+    @staticmethod 
+    def _save_checkpoint(checkpoint, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+        try:
+            torch.save(checkpoint, temporary_path)
+            os.replace(temporary_path, path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+
+    def _checkpoint(self, fold, epoch, train_loss, validation_loss):
+        return {
+            "fold": fold,
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "validation_loss": validation_loss,
+            "optimizer_name": type(self.optimizer).__name__,
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "model_state_dict": self.model.state_dict(),
+        }
 
     def _prepare(self, bag, label):
         if self.method == "mil":
@@ -104,7 +148,7 @@ class TrainModel:
     def train_model(self, fold):
         loss_res_train, loss_res_validation = [], []
         best_val_loss = float("inf")
-        best_state = None
+        best_checkpoint = None
         best_epoch = -1
         best_val_metrics = None
         best_val_probs = None
@@ -117,16 +161,41 @@ class TrainModel:
             )
 
         if self.start_epoch > 0:
+            resume = self._resume_checkpoint
+            if resume is not None and resume["fold"] != fold:
+                raise ValueError("Cannot train a different fold with a loaded checkpoint.")
+            if resume is not None:
+                best_checkpoint = resume.get("best_checkpoint") or resume
+                self.model.load_state_dict(best_checkpoint["model_state_dict"])
             best_val_metrics, best_val_labels, best_val_probs = self.evaluate(
                 self.valid_loader, "validation", return_probs=True
             )
             best_val_loss = best_val_metrics["loss_validation"]
-            best_epoch = self.start_epoch
-            best_state = copy.deepcopy(self.model.state_dict())
+            if best_checkpoint is None:
+                # Existing callers may restore the model and optimizer themselves.
+                best_checkpoint = copy.deepcopy(self._checkpoint(
+                    fold, self.start_epoch, None, best_val_loss
+                ))
+            best_epoch = best_checkpoint["epoch"]
+            if resume is not None or not self.checkpoint_path.exists():
+                self._save_checkpoint(best_checkpoint, self.checkpoint_path)
+            if resume is not None:
+                self.model.load_state_dict(resume["model_state_dict"])
             if early_stopping is not None:
-                early_stopping(best_val_loss)
+                saved_stopping = resume.get("early_stopping") if resume is not None else None
+                if saved_stopping is None:
+                    early_stopping(best_val_loss)
+                else:
+                    early_stopping.best_loss = saved_stopping["best_loss"]
+                    early_stopping.counter = saved_stopping["counter"]
+                    early_stopping.early_stop = early_stopping.counter >= self.patience
+
+        last_epoch = self.start_epoch
 
         for epoch in range(self.start_epoch, self.number_epochs):
+            if early_stopping is not None and early_stopping.early_stop:
+                print("Early stopping already reached. Reload with reset_early_stopping=True to continue.")
+                break
 
             # 1. Train
             _ = self.train_mod()
@@ -166,36 +235,35 @@ class TrainModel:
                 f"val_recall_normal {val_metrics['recall_normal_validation']:.4f}"
             )
 
-            # 4. Track best model (deep copy, not a reference!)
+            last_epoch = epoch + 1
+            checkpoint = self._checkpoint(
+                fold, last_epoch, train_metrics["loss_training"], val_metrics["loss_validation"]
+            )
             if val_metrics["loss_validation"] < best_val_loss:
                 best_val_loss = val_metrics["loss_validation"]
-                best_epoch = epoch + 1
-                best_state = copy.deepcopy(self.model.state_dict())
+                best_epoch = last_epoch
+                best_checkpoint = copy.deepcopy(checkpoint)
                 best_val_metrics = dict(val_metrics)
                 best_val_probs = val_probs
                 best_val_labels = val_labels
 
-                # Save the same epoch used for the reported metrics and restored weights.
-                checkpoint = {
-                    "fold": fold,
-                    "epoch": epoch + 1,
-                    "train_loss": train_metrics["loss_training"],
-                    "validation_loss": val_metrics["loss_validation"],
-                    "optimizer_state_dict": self.optimizer.state_dict(),
-                    "model_state_dict": self.model.state_dict(),
-                }
-                torch.save(checkpoint, self.checkpoint_path)
+                self._save_checkpoint(best_checkpoint, self.checkpoint_path)
                 print("Checkpoint saved!")
 
             if early_stopping is not None:
                 early_stopping(val_metrics["loss_validation"])
-                if early_stopping.early_stop:
-                    print(f"Early stopping at epoch {epoch + 1}")
-                    break
+                checkpoint["early_stopping"] = {
+                    "best_loss": early_stopping.best_loss,
+                    "counter": early_stopping.counter,
+                }
+            checkpoint["best_checkpoint"] = best_checkpoint
+            self._save_checkpoint(checkpoint, self.last_checkpoint_path)
+            if early_stopping is not None and early_stopping.early_stop:
+                print(f"Early stopping at epoch {last_epoch}")
+                break
 
-        # ---- After training, restore the BEST weights into self.model ----
-        if best_state is not None:
-            self.model.load_state_dict(best_state)
+        if best_checkpoint is not None:
+            self.model.load_state_dict(best_checkpoint["model_state_dict"])
             print(f"Restored best model from epoch {best_epoch} "
                   f"(val_loss={best_val_loss:.4f})")
 
@@ -207,5 +275,6 @@ class TrainModel:
             "best_val_metrics": best_val_metrics,
             "best_val_labels": best_val_labels,
             "best_val_probs": best_val_probs,
+            "last_epoch": last_epoch,
         }
     

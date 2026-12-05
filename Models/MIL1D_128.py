@@ -45,7 +45,7 @@ class Mil_classifier_128(nn.Module) :
         x = self.dropout3(F.relu(x))
 
         x = self.gap(x).squeeze(-1)
-        x = x.mean(dim = 0)
+        x = x.max(dim=0).values
         x = F.relu(self.fc1(x))
 
         

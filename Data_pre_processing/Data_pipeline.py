@@ -52,14 +52,14 @@ def recording_subject_groups(records):
             groups.append(f"{folder}:subject:{inferred[1]}")
             sources.append("inferred")
         else:
-            groups.append(f"{folder}:recording:{name}")
+            groups.append(f"{folder}:recording:{name}") 
             sources.append("recording")
     return np.asarray(groups), np.asarray(sources)
 
 
 def upload_data(
     segment_duration: int, overlap: float = 2.5, *, include_groups=False,
-    normalisation: str = "z-score",
+    normalisation: str = "z-score", target_sample_rate: int | None = None,
 ):
     _, records = data_cleaning()
     development, held_out = split_train_test(records)
@@ -67,7 +67,7 @@ def upload_data(
     for partition in (development, held_out):
         segments = split_signals_and_build(
             partition, segment_duration=segment_duration, overlap=overlap,
-            normalisation=normalisation,
+            normalisation=normalisation, target_sample_rate=target_sample_rate,
         )
         partitions.append(build_recording_bags(partition, segments))
     if include_groups:

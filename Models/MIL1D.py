@@ -41,7 +41,11 @@ class Mil_classifier(nn.Module) :
         x = self.pool2(self.dropout2(F.relu(x)))
 
         x = self.bn3(self.conv3(x))
-        x = self.pool3(self.dropout3(F.relu(x)))
+        x = self.dropout3(F.relu(x))
+        if x.size(-1) < self.pool3.kernel_size:
+            x = F.adaptive_max_pool1d(x, 1)
+        else:
+            x = self.pool3(x)
 
         x = self.gap(x).squeeze(-1)
 
