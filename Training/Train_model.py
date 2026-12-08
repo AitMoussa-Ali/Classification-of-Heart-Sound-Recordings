@@ -16,17 +16,30 @@ from sklearn.metrics import (
 
 from Training.Early_stopping import EarlyStopping
 
+
+def prepare_bag(bag, device, method):
+    if method == "mil":
+        bag = bag.squeeze(0).unsqueeze(1)
+    return bag.to(device)
+
+
 class TrainModel:
 
     def __init__(
         self, model, criterion, optimizer, train_loader, device,
         valid_loader, start_epoch, number_epochs, checkpoint_path,
         patience=5, min_delta=0.001, method="TimeMIL", threeshold = 0.5,
+        *, scheduler: torch.optim.lr_scheduler.ReduceLROnPlateau | None = None,
+        checkpoint_metadata=None,
     ):
         super().__init__()
         self.model = model
         self.criterion = criterion
         self.optimizer = optimizer
+        if scheduler is not None and scheduler.optimizer is not optimizer:
+            raise ValueError("The scheduler must use the trainer's optimizer.")
+        self.scheduler = scheduler
+        self.checkpoint_metadata = checkpoint_metadata
         self.train_loader = train_loader
         self.device = device
         self.valid_loader = valid_loader
@@ -51,6 +64,8 @@ class TrainModel:
 
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        if self.scheduler is not None and "scheduler_state_dict" in checkpoint:
+            self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
         self.start_epoch = checkpoint["epoch"]
         self._resume_checkpoint = checkpoint
         if reset_early_stopping:
@@ -69,7 +84,7 @@ class TrainModel:
             temporary_path.unlink(missing_ok=True)
 
     def _checkpoint(self, fold, epoch, train_loss, validation_loss):
-        return {
+        checkpoint = {
             "fold": fold,
             "epoch": epoch,
             "train_loss": train_loss,
@@ -78,15 +93,18 @@ class TrainModel:
             "optimizer_state_dict": self.optimizer.state_dict(),
             "model_state_dict": self.model.state_dict(),
         }
+        if self.scheduler is not None:
+            checkpoint["scheduler_state_dict"] = self.scheduler.state_dict()
+        if self.checkpoint_metadata is not None:
+            checkpoint["validation"] = self.checkpoint_metadata
+        return checkpoint
 
     def _prepare(self, bag, label):
         if self.method == "mil":
-            bag = bag.squeeze(0).unsqueeze(1).to(self.device)
             label = label.to(self.device).float().reshape(1)
         else:
-            bag = bag.to(self.device)
             label = label.to(self.device).float().reshape(1, 1)
-        return bag, label
+        return prepare_bag(bag, self.device, self.method), label
 
     def train_mod(self):
         total_loss = 0.0
@@ -178,6 +196,8 @@ class TrainModel:
                 ))
             best_epoch = best_checkpoint["epoch"]
             if resume is not None or not self.checkpoint_path.exists():
+                if self.checkpoint_metadata is not None:
+                    best_checkpoint["validation"] = self.checkpoint_metadata
                 self._save_checkpoint(best_checkpoint, self.checkpoint_path)
             if resume is not None:
                 self.model.load_state_dict(resume["model_state_dict"])
@@ -220,6 +240,12 @@ class TrainModel:
                 {f"val_{k}": v for k, v in val_metrics.items()},
                 step=epoch + 1,
             )
+            if self.scheduler is not None:
+                self.scheduler.step(val_metrics["loss_validation"])
+                mlflow.log_metrics(
+                    {f"next_lr_group_{i}": lr for i, lr in enumerate(self.scheduler.get_last_lr())},
+                    step=epoch + 1,
+                )
 
             print(
                 f"Fold {fold} | ep {epoch+1}/{self.number_epochs} | "

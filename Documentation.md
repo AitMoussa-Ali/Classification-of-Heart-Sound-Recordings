@@ -42,3 +42,20 @@ The positional encoding they used in this approach, is not like the positional e
 
 **- Wavelet positional encoding** is a learnable positional encoding with a conditional positional encoding fashion. 
 
+## Checkpoints and validation
+
+The four notebooks in `Tests` read and write checkpoints under `Tests/Checkpoints`.
+
+| Notebook | Checkpoint directory |
+| --- | --- |
+| `MIL_128_Model_3s.ipynb` | `checkpoints_mil_128_3s_optuna` |
+| `ResNetMIL1D_Model_3s.ipynb` | `checkpoints_resnet18_mil_3s_optuna` |
+| `Res1dNet31MIL_Model_3s.ipynb` | `checkpoints_res1dnet31_mil_3s_optuna` |
+| `TimeMIL_Model_3s.ipynb` | `checkpoints_timemil_3s_optuna` |
+
+Within each directory, `fold0.pt`, `fold1.pt` and `fold2.pt` hold the best epoch by validation loss of the winning Optuna trial. Each corresponding `foldN.last.pt` holds the latest training state. The checkpoints include the saved validation split and selected threshold.
+
+Run **Optuna cross-validation** after the preparation cells to search for hyperparameters. **Model performance** displays each metric's mean and sample standard deviation across the validation folds, plus the winning hyperparameters. To reopen the results, run setup, configuration and **Model performance**. That section reads `optuna_summary.json`, saved alongside the winner's weights and `optuna_trials.csv`.
+
+The first Res1dNet31MIL training series is in `checkpoints_res1dnet31_mil_3s_40_epochs`. The older baseline weights are in `checkpoints_mil_classifier_3s_legacy`. Their original experiment artifacts remain accessible through MLflow.
+

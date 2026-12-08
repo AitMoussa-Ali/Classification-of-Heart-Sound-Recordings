@@ -17,15 +17,15 @@ class Mil_classifier_128(nn.Module) :
         self.pool2 = nn.MaxPool1d(5, 2) # 53
         self.dropout2 = nn.Dropout(p=0.3)
 
-        self.conv3 = nn.Conv1d(50, 128, 10, 5) #10,5 : 39
-        self.bn3 = nn.GroupNorm(4, 128)
+        self.conv3 = nn.Conv1d(50, 256, 10, 5) #10,5 : 39
+        self.bn3 = nn.GroupNorm(4, 256)
         # self.pool3 = nn.MaxPool1d(3, 2)
         self.dropout3 = nn.Dropout(p=0.3)
 
         self.gap = nn.AdaptiveAvgPool1d(1)
 
-        self.fc1 = nn.Linear(128, 2*128)
-        self.fc2 = nn.Linear(2*128,1)
+        self.fc1 = nn.Linear(256, 2*256)
+        self.fc2 = nn.Linear(2*256,1)
 
     def forward(self, x : torch.tensor):
         # Input: [B, N, L]

@@ -40,6 +40,8 @@ class ResidualBlock(nn.Module):
 
 
 class Res1dNet31Encoder(nn.Module):
+    embedding_size = 512
+
     def __init__(self):
         super().__init__()
         self.conv0 = nn.Conv1d(1, 64, 11, stride=5, padding=5, bias=False)
@@ -60,6 +62,11 @@ class Res1dNet31Encoder(nn.Module):
         features = self.resnet(self.bn0(self.conv0(x)))
         return features.amax(dim=-1) + features.mean(dim=-1)
 
+    def encode_bag(self, bags):
+        batch, windows, samples = bags.shape
+        embeddings = self(bags.reshape(batch * windows, 1, samples))
+        return embeddings.reshape(batch, windows, self.embedding_size)
+
 
 def load_pretrained_encoder():
     checkpoint = torch.hub.load_state_dict_from_url(
@@ -70,17 +77,22 @@ def load_pretrained_encoder():
     return {key: weights[key] for key in keys}
 
 
+def build_res1dnet31_encoder(encoder_state, fine_tune_last_stage):
+    encoder = Res1dNet31Encoder()
+    encoder.load_state_dict(encoder_state, strict=True)
+    encoder.requires_grad_(False)
+    if fine_tune_last_stage:
+        encoder.resnet.layer4.requires_grad_(True)
+        for layer in encoder.resnet.layer4.modules():
+            if isinstance(layer, nn.BatchNorm1d):
+                layer.requires_grad_(False)
+    return encoder.eval()
+
+
 class Res1dNet31MIL(nn.Module):
     def __init__(self, *, encoder_state, fine_tune_last_stage=True):
         super().__init__()
-        self.encoder = Res1dNet31Encoder()
-        self.encoder.load_state_dict(encoder_state, strict=True)
-        self.encoder.requires_grad_(False)
-        if fine_tune_last_stage:
-            self.encoder.resnet.layer4.requires_grad_(True)
-            for layer in self.encoder.resnet.layer4.modules():
-                if isinstance(layer, nn.BatchNorm1d):
-                    layer.requires_grad_(False)
+        self.encoder = build_res1dnet31_encoder(encoder_state, fine_tune_last_stage)
         self.classifier = nn.Sequential(
             nn.LayerNorm(512), nn.Linear(512, 256), nn.ReLU(), nn.Dropout(0.2), nn.Linear(256, 1),
         )
@@ -92,6 +104,4 @@ class Res1dNet31MIL(nn.Module):
         return self
 
     def forward(self, bags):
-        batch, windows, samples = bags.shape
-        embeddings = self.encoder(bags.reshape(batch * windows, 1, samples))
-        return self.classifier(embeddings.reshape(batch, windows, -1).mean(dim=1))
+        return self.classifier(self.encoder.encode_bag(bags).mean(dim=1))
