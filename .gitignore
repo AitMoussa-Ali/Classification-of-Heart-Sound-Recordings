@@ -4,5 +4,4 @@ Dataset
 TimeMIL_article.pdf
 Experiments/
 mlflow.db
-Checkpoints/
-Checkpoints
+/Tests/Checkpoints/
