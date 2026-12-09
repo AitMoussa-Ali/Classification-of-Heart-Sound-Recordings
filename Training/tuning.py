@@ -18,7 +18,7 @@ THRESHOLDS = (0.4, 0.5, 0.55)
 
 def tune_cross_validation(
     train_fold, folds, output_dir, *, n_trials, epochs, seed, lr_range, weight_decay_range,
-    scheduler_patience,
+    scheduler_patience, encoder_lr_range=None,
 ):
     """Save the winning fold checkpoints, trial history and cross-validation summary."""
     if n_trials < 1 or epochs < 1:
@@ -37,7 +37,13 @@ def tune_cross_validation(
             nonlocal best_score
             learning_rate = trial.suggest_float("learning_rate", *lr_range, log=True)
             weight_decay = trial.suggest_float("weight_decay", *weight_decay_range, log=True)
-            print(f"Optuna trial {trial.number} | initial LR={learning_rate:.3g} | weight decay={weight_decay:.3g}")
+            encoder_params = {}
+            lr_details = f"initial LR={learning_rate:.3g}"
+            if encoder_lr_range is not None:
+                encoder_lr = trial.suggest_float("encoder_learning_rate", *encoder_lr_range, log=True)
+                encoder_params["encoder_learning_rate"] = encoder_lr
+                lr_details += f" | encoder LR={encoder_lr:.3g}"
+            print(f"Optuna trial {trial.number} | {lr_details} | weight decay={weight_decay:.3g}")
             scores = {threshold: [] for threshold in THRESHOLDS}
             predictions = []
             with TemporaryDirectory(dir=work_dir, prefix="trial-") as temp:
@@ -46,7 +52,7 @@ def tune_cross_validation(
                     results = train_fold(
                         fold, train_idx, valid_idx, learning_rate=learning_rate,
                         weight_decay=weight_decay, threshold=0.5, epochs=epochs,
-                        checkpoint_dir=trial_dir, trial_number=trial.number,
+                        checkpoint_dir=trial_dir, trial_number=trial.number, **encoder_params,
                     )
                     labels, probabilities = results["best_val_labels"], results["best_val_probs"]
                     predictions.append((labels, probabilities))
