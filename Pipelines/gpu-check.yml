@@ -23,5 +23,5 @@ stages:
             displayName: "Check NVIDIA GPU"
 
           - powershell: |
-              python -c "import torch; print(torch.__version__); assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))"
+               & "C:\Users\aliai\Desktop\M2 I2A\Optimisation des modeles - Ouzar\Projet\venv\Scripts\python.exe" -c "import torch; print(torch.__version__); assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))"
             displayName: "Check PyTorch and CUDA"
