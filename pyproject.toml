@@ -12,11 +12,9 @@ packages = [
     "Tests", 
     "Models", 
     "Models.TimeMIL", 
-    "Dataset", 
     "Base_line", 
     "Optimisation", 
     "Data_pre_processing",
     "Training",
     "Tracking",
-    "Dataset",
 ]
