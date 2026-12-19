@@ -1,0 +1,49 @@
+{
+  "config": {
+    "seed": 42,
+    "folds_to_run": null,
+    "num_epochs": 40,
+    "patience": 8,
+    "batch_size": 16,
+    "lr": 0.001,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "label_smoothing": 0.05,
+    "embed_dim": 64,
+    "att_dim": 32,
+    "use_gru": true,
+    "dropout_conv": 0.15,
+    "dropout_embed": 0.3,
+    "dropout_head": 0.5,
+    "max_train_segments": 16,
+    "segment_keep_min": 0.7,
+    "noise_std": 0.05,
+    "max_time_shift": 8,
+    "time_mask": 12,
+    "freq_mask": 2
+  },
+  "folds_run": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "threshold": 0.36999999999999994,
+  "oof_metrics": {
+    "accuracy": 0.8660130718954249,
+    "sensitivity": 0.9469964664310954,
+    "specificity": 0.8450639853747715,
+    "macc": 0.8960302259029334,
+    "f1": 0.7439278278972935,
+    "auc": 0.9623298622101925
+  },
+  "test_metrics_ensemble": {
+    "accuracy": 0.8436213991769548,
+    "sensitivity": 0.9595959595959596,
+    "specificity": 0.813953488372093,
+    "macc": 0.8867747239840262,
+    "f1": 0.7142857142857143,
+    "auc": 0.9712369169733511
+  }
+}

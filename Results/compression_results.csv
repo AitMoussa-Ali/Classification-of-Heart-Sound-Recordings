@@ -1,0 +1,14 @@
+variante,technique,params,taille_ko,taille_type,MACs_segment_M,MACs_enreg_M,RAM_act_ko,latence_segment_ms,latence_enreg_ms,Acc,Se,Sp,MAcc,AUC,MAcc_hors_e,dMAcc_vs_ref,dMAcc_vs_ensemble,taille_vs_ref,params_vs_ref
+Référence (pli 0) FP32,Référence,73043,300.9,fichier,6.453,90.66,263.4,3.46,39.2,0.8601,0.9091,0.8475,0.8783,0.9635,0.631,0.0,-0.0166,1.0,1.0
+Ensemble des 5 plis FP32,Référence,365215,1504.5,fichier,32.264,453.28,263.4,17.28,196.1,0.8745,0.9293,0.8605,0.8949,0.9712,0.6664,0.0166,0.0,5.0,5.0
+Référence FP16,Quantification,73043,155.9,fichier,6.453,90.66,263.4,1.97,20.4,0.8601,0.9091,0.8475,0.8783,0.9635,0.631,0.0,-0.0166,0.518,1.0
+Référence INT8 dynamique (Linear + GRU),Quantification,73043,209.6,fichier,6.453,90.66,263.4,1.65,22.5,0.8601,0.9091,0.8475,0.8783,0.9635,0.631,0.0,-0.0166,0.697,1.0
+Référence INT8 toutes couches (simulé),Quantification,73043,77.5,théorique,6.453,90.66,65.9,,,0.8601,0.9091,0.8475,0.8783,0.9635,0.631,0.0,-0.0166,0.258,1.0
+Distillation : Élève x0.5 FP32,Distillation,18827,88.4,fichier,2.016,28.31,138.9,0.9,10.9,0.8621,0.9293,0.845,0.8871,0.9683,0.6396,0.0088,-0.0078,0.294,0.258
+Distillation : Élève x0.5 FP16,Distillation + quantification,18827,49.6,fichier,2.016,28.31,138.9,0.74,10.3,0.8621,0.9293,0.845,0.8871,0.9683,0.6396,0.0088,-0.0078,0.165,0.258
+Distillation : Élève x0.5 INT8 dynamique (Linear + GRU),Distillation + quantification,18827,69.2,fichier,2.016,28.31,138.9,1.0,13.7,0.8601,0.9293,0.8424,0.8858,0.9684,0.6342,0.0075,-0.0091,0.23,0.258
+Distillation : Élève x0.5 INT8 toutes couches (simulé),Distillation + quantification,18827,21.5,théorique,2.016,28.31,34.7,,,0.8621,0.9293,0.845,0.8871,0.9683,0.6396,0.0088,-0.0078,0.071,0.258
+Distillation : Élève x0.25 FP32,Distillation,4991,33.9,fichier,0.706,9.9,76.6,1.07,7.8,0.8724,0.9293,0.8579,0.8936,0.9647,0.6611,0.0153,-0.0013,0.113,0.068
+Distillation : Élève x0.25 FP16,Distillation + quantification,4991,22.3,fichier,0.706,9.9,76.6,0.9,8.2,0.8724,0.9293,0.8579,0.8936,0.9647,0.6611,0.0153,-0.0013,0.074,0.068
+Distillation : Élève x0.25 INT8 dynamique (Linear + GRU),Distillation + quantification,4991,32.9,fichier,0.706,9.9,76.6,1.08,12.1,0.8704,0.9293,0.8553,0.8923,0.9645,0.6557,0.014,-0.0026,0.109,0.068
+Distillation : Élève x0.25 INT8 toutes couches (simulé),Distillation + quantification,4991,6.4,théorique,0.706,9.9,19.2,,,0.8704,0.9293,0.8553,0.8923,0.9646,0.6557,0.014,-0.0026,0.021,0.068

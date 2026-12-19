@@ -1,0 +1,10 @@
+Travail,Méthode,Paramètres,FLOPs,Acc,Se,Sp,MAcc/UAR,Remarque
+Potes et al. 2016 (vainqueur du challenge),Ensemble AdaBoost + CNN,,,,0.9424,0.7781,0.8602,jeu de test caché du challenge
+CNN sur MFCC (arXiv:1707.04642),CNN,,,,0.7278,0.9521,0.8399,8e du challenge
+Song et al. (EMBC),CNN MFCC-13 + distillation,,,0.885,0.838,0.936,0.887,"MAcc calculée ; T=7, alpha=0,1"
+"LEPCNet (Zhu et al., IEEE TIM 2023)",CNN léger de bout en bout,52670.0,1590000.0,0.931,,,,PhysioNet 2016
+TF-LSNet Large (2026),CNN léger,47700.0,37700000.0,0.9319,,,0.9337,UAR rapporté
+TF-LSNet Small + PADKD-RL (2026),CNN léger + distillation,4700.0,8900000.0,0.9336,,,0.9249,UAR rapporté
+Ce travail,Référence (pli 0) FP32,73043.0,12906000.0,0.8601,0.9091,0.8475,0.8783,test interne ; FLOPs = 2 x MACs du CNN pour un segment de 3 s
+Ce travail,Ensemble des 5 plis FP32,365215.0,64528000.00000001,0.8745,0.9293,0.8605,0.8949,test interne ; FLOPs = 2 x MACs du CNN pour un segment de 3 s
+Ce travail,Distillation : Élève x0.25 INT8 toutes couches (simulé),4991.0,1412000.0,0.8704,0.9293,0.8553,0.8923,test interne ; FLOPs = 2 x MACs du CNN pour un segment de 3 s
