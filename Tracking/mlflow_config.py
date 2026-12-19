@@ -1,3 +1,4 @@
+import os
 import mlflow
 from pathlib import Path
 
@@ -5,9 +6,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 MLFLOW_DB = PROJECT_ROOT / "mlflow.db"
 
-mlflow.set_tracking_uri(
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
     f"sqlite:///{MLFLOW_DB.as_posix()}"
 )
+
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 
 def set_project_experiment(name: str) -> None:
     experiments_dir = PROJECT_ROOT / "Experiments" / name
