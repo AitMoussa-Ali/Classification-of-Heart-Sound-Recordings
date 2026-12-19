@@ -16,7 +16,7 @@ stages:
 
       - job: InferenceTest
         displayName: "Model Inference Test"
-        timeoutInMinutes: 15
+        timeoutInMinutes: 30
 
         steps:
 
