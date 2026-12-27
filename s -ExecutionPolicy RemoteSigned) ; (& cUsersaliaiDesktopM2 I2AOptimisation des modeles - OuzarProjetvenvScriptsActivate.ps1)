@@ -1,0 +1,16 @@
+  Article/versions/v1[m
+  Lydia[m
+* [32mPipelines/tests/training[m
+  Pipelines/tests/tuning[m
+  Pipelines/tests/validation[m
+  Scripts/Check/test[m
+  feature/CNN-2D-MFCC[m
+  main[m
+  models/test/LeeNet_mil_Model_3s/Optuna_cv[m
+  models/test/Res1dnet31_mil__Model_3s/Optuna_cv[m
+  models/test/TimeMIL_Model_3s/Optuna_cv[m
+  models/test/comapraison_TimeMIL_Resnet1d[m
++ [36mrecovery-work[m
+  resnetTest[m
+  restructuring[m
+  test_using_optuna_cross_validation[m

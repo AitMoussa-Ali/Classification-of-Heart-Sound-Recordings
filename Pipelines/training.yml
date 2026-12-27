@@ -1,0 +1,107 @@
+trigger: none
+pr: none
+
+parameters:
+
+  - name: model
+    displayName: "Model architecture"
+    type: string
+    default: resnet_mil
+    values:
+      - resnet_mil
+      - timemil
+
+  - name: learning_rate
+    displayName: "Learning rate"
+    type: string
+    default: '0.0001'
+    values:
+      - '0.001'
+      - '0.0001'
+      - '0.00001'
+
+  - name: weight_decay
+    displayName: "Weight decay"
+    type: string
+    default: '0.0001'
+    values:
+      - '0'
+      - '0.001'
+      - '0.0001'
+      - '0.00001'
+
+  - name: seed
+    displayName: "Random seed"
+    type: number
+    default: 42
+
+pool:
+  name: PCG-GPU-Pool
+
+variables:
+  VENV_PATH: '$(Pipeline.Workspace)\pcg-venv'
+  MLFLOW_TRACKING_URI: 'http://127.0.0.1:5000'
+  OUTPUT_DIR: '$(Build.ArtifactStagingDirectory)\training'
+
+stages:
+
+  - stage: Training
+    displayName: "Model Training"
+
+    jobs:
+
+      - job: SmokeTraining
+        displayName: "Training Smoke Test"
+        timeoutInMinutes: 20
+
+        steps:
+
+          - checkout: self
+
+          - powershell: |
+              if (!(Test-Path "$(VENV_PATH)\Scripts\python.exe")) {
+                  python -m venv "$(VENV_PATH)"
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              }
+            displayName: "Prepare virtual environment"
+
+          - powershell: |
+              & "$(VENV_PATH)\Scripts\python.exe" -m pip install -r requirements.txt
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+              & "$(VENV_PATH)\Scripts\python.exe" -m pip install -e .
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            displayName: "Install dependencies"
+
+          - powershell: |
+              & "$(VENV_PATH)\Scripts\python.exe" -c "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.cuda.get_device_name(0))"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            displayName: "Verify GPU"
+
+          - powershell: |
+              Invoke-RestMethod -Uri "$(MLFLOW_TRACKING_URI)/health" -ErrorAction Stop
+            displayName: "Verify MLflow connection"
+
+          - powershell: |
+              $env:MLFLOW_TRACKING_URI = "$(MLFLOW_TRACKING_URI)"
+              $env:MLFLOW_REGISTRY_URI = "$(MLFLOW_TRACKING_URI)"
+
+              & "$(VENV_PATH)\Scripts\python.exe" -u -m Scripts.train `
+                --model "${{ parameters.model }}" `
+                --mode smoke `
+                --epochs 1 `
+                --lr "${{ parameters.learning_rate }}" `
+                --weight-decay "${{ parameters.weight_decay }}" `
+                --seed "${{ parameters.seed }}" `
+                --output-dir "$(OUTPUT_DIR)"
+
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            displayName: "Run model training"
+
+          - task: PublishPipelineArtifact@1
+            displayName: "Publish training checkpoints"
+            inputs:
+              targetPath: '$(OUTPUT_DIR)'
+              artifact: 'training-${{ parameters.model }}'
+              publishLocation: 'pipeline'

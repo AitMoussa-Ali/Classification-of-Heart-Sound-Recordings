@@ -6,3 +6,4 @@ Experiments/
 mlflow.db
 /Tests/Checkpoints/
 mlruns/
+/outputs/
