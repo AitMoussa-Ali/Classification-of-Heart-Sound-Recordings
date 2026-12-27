@@ -1,95 +1,60 @@
-# Heart Sound Classification Using CNN-Attention MIL
+# Détection d’anomalies cardiaques à partir de phonocardiogrammes
 
-## 1. Project Overview
+Classification d’enregistrements PCG en **normal / anormal** (PhysioNet/CinC Challenge 2016) avec des MFCC, un CNN multi-échelle, un GRU bidirectionnel et une attention MIL, suivie d’une compression par distillation et quantification.
 
-This project aims to classify Phonocardiogram (PCG) recordings into two categories:
+## Données
 
-- **Normal**
-- **Abnormal**
+- [PhysioNet/CinC Challenge 2016](https://physionet.org/content/challenge-2016/1.0.0/), dossiers `training-a` à `training-f` (3 240 enregistrements). Les données ne sont pas incluses dans ce dépôt.
+- Découpage par enregistrement : 2 754 pour le développement (5 plis) et 486 pour le test.
 
-The proposed approach combines **MFCC feature extraction, a 2D CNN, and Attention-based Multiple Instance Learning (MIL)** using the PhysioNet/CinC Challenge 2016 dataset.
+## Méthode
 
-## 2. Dataset Preparation
+1. **Prétraitement** : filtre passe-bande Butterworth (25–400 Hz), normalisation, segments de 3 s avec 50 % de recouvrement.
+2. **Caractéristiques** : 13 MFCC, delta et delta-delta (tenseur 3 × 13 × 94).
+3. **Modèle** : convolutions multi-échelles, BiGRU, attention à porte (73 043 paramètres).
+4. **Entraînement** : validation croisée stratifiée à 5 plis, ensemble des 5 modèles.
+5. **Compression** : élèves distillés (×0,5 et ×0,25), FP16 et INT8.
 
-The recordings are divided into 5-second segments.
+## Notebooks (à exécuter dans l’ordre)
 
-| Dataset | Recordings | Segments |
-|---|---:|---:|
-| Training | 1,099 | 4,221 |
-| Validation | 301 | 1,132 |
-| Test | 2,141 | 8,794 |
+| Notebook | Contenu |
+|---|---|
+| `01_Pre_Processing_PCG.ipynb` | Lecture, filtrage, segmentation, découpage, MFCC |
+| `02_Data_Preparation_CNN_MIL.ipynb` | Construction des sacs MIL et des plis |
+| `03_Model_CNN_MIL.ipynb` | Entraînement, validation croisée, test |
+| `04_Compression_Distillation_Quantification_v2.ipynb` | Distillation, quantification, comparaison |
 
-MFCC features are extracted using Librosa with the following parameters:
+Les dossiers `../Processed_Data`, `../Models` et `../Results` sont utilisés pour les fichiers intermédiaires, les modèles et les résultats.
 
-- Sample rate: 2,000 Hz
-- Number of MFCC coefficients: 13
-- `n_fft`: 512
-- `hop_length`: 128
-- Segment duration: 5 seconds
+## Installation
 
-Each segment is represented by a **(13, 79)** MFCC matrix.
-
-## 3. Multiple Instance Learning (MIL)
-
-Each complete recording is considered a *bag*, while its 5-second segments are considered *instances*.
-
-A custom PyTorch Dataset (`PCGMILDataset`) was implemented to group segments by recording and assign recording-level labels.
-
-Preprocessed data is saved as pickle files in `Processed_Data/`.
-
-## 4. Model Architecture
-
-The first model combines three components:
-
-1. **2D CNN:** extracts 64-dimensional feature vectors from each MFCC segment.
-2. **Attention MIL:** assigns attention weights to segments and computes a weighted representation of the complete recording.
-3. **Classifier:** predicts Normal or Abnormal.
-
-The model is trained at recording level using Adam and CrossEntropyLoss.
-
-## 5. First Results
-
-After 30 training epochs:
-
-| Metric | Training | Validation |
-|---|---:|---:|
-| Accuracy | 86.90% | 77.08% |
-| Loss | 0.2972 | 0.4814 |
-
-Validation classification report:
-
-| Class | Precision | Recall | F1-score |
-|---|---:|---:|---:|
-| Normal | 79.14% | 73.33% | 76.12% |
-| Abnormal | 75.31% | 80.79% | 77.96% |
-
-The results suggest possible overfitting. Further experiments are needed to improve generalization.
-
-*The test set has not yet been used.*
-
-## 6. Project Structure
-
-```text
-├── Dataset/
-├── Processed_Data/
-├── Notebooks/
-│   ├── 01_Preprocessing_PCG.ipynb
-│   └── 02_Data_Preparation_CNN_MIL.ipynb
-├── Model/
-│   └── 03_Model_CNN_MIL.ipynb
-└── README.md
+```bash
+pip install numpy pandas scipy librosa scikit-learn torch matplotlib seaborn jupyter
 ```
 
-Large `.pkl` files are excluded from GitHub due to file size limitations.
+## Résultats
 
-## 7. Next Steps
+**Validation croisée (5 plis, seuil 0,5)** : MAcc 89,19 ± 1,08 %, AUC 0,9642 ± 0,0052.
 
-- Compare Attention MIL with Mean Pooling and Max Pooling.
-- Analyze attention weights.
-- Improve model generalization.
-- Evaluate the final model on the test set.
-- Explore model compression and embedded deployment under the project's energy constraints.
+**Test, ensemble des 5 modèles (seuil 0,37, choisi sur la validation)** :
 
-## Technologies
+| Sensibilité | Spécificité | MAcc | AUC |
+|---|---|---|---|
+| 95,96 % | 81,40 % | 88,68 % | 0,9712 |
 
-Python · PyTorch · Librosa · NumPy · Pandas · Matplotlib · Scikit-learn
+**Compression (test, seuil 0,5)** :
+
+| Modèle | Paramètres | Poids (Kio) | MAcc |
+|---|---|---|---|
+| Ensemble | 365 215 | 1504,5 | 89,49 % |
+| Référence (1 pli) | 73 043 | 300,9 | 87,83 % |
+| Élève ×0,5 | 18 827 | 88,4 | 88,71 % |
+| Élève ×0,25 | 4 991 | 33,9 | 89,36 % |
+| Élève ×0,25 FP16 | 4 991 | 22,3 | 89,36 % |
+
+## Limites
+
+- Les élèves sont entraînés sur un seul pli : leur gain sur la référence n’est pas démontré.
+- Les performances varient selon la source des enregistrements, ce qui limite la généralisation.
+- La latence n’a pas été mesurée sur un appareil embarqué.
+- Projet académique : ce n’est pas un outil de diagnostic médical.
