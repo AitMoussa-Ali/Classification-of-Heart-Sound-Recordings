@@ -1,19 +1,54 @@
-# Détection d’anomalies cardiaques à partir de phonocardiogrammes
+# Détection d’anomalies cardiaques sur phonocardiogrammes
 
-Classification d’enregistrements PCG en **normal / anormal** (PhysioNet/CinC Challenge 2016) avec des MFCC, un CNN multi-échelle, un GRU bidirectionnel et une attention MIL, suivie d’une compression par distillation et quantification.
+Classification d’enregistrements PCG en **normal / anormal** (PhysioNet/CinC Challenge 2016) avec un modèle léger à base de MFCC et d’apprentissage multi-instances (MIL), puis compression pour l’embarqué.
+
+## En bref
+
+| | Résultat |
+|---|---|
+| Modèle de référence | 73 043 paramètres |
+| Ensemble 5 plis, test (seuil 0,37) | MAcc 88,68 % ; Se 95,96 % ; Sp 81,40 % ; AUC 0,9712 |
+| Élève distillé ×0,25 (seuil 0,5) | 4 991 paramètres ; MAcc 89,36 % ; 26,8 Ko en ONNX |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Enregistrement PCG] --> B[Filtre 25-400 Hz et normalisation]
+    B --> C[Segments de 3 s, recouvrement 50 %]
+    C --> D[MFCC, delta, delta-delta : 3 x 13 x 94]
+    subgraph ENC [Encodeur CNN partagé, un segment à la fois]
+        D --> E1[Conv 3x3]
+        D --> E2[Conv 3x7]
+        D --> E3[Conv 5x5]
+        E1 & E2 & E3 --> F[Concaténation, BN, ReLU, pooling]
+        F --> G[2 blocs Conv 3x3]
+        G --> H[Pooling moyen + max, projection : 64]
+    end
+    subgraph MIL [Tête, un enregistrement entier]
+        H --> I[BiGRU + connexion résiduelle]
+        I --> J[Attention à porte sur les N segments]
+        J --> K[Classifieur 64 - 32 - 2]
+    end
+    K --> L[Normal / Anormal]
+```
+
+| Couche (référence) | Sortie | Paramètres |
+|---|---|---|
+| Convolution multi-échelle + BN | 24 × 6 × 47 | 1 392 |
+| Conv 3×3 + BN | 48 × 3 × 23 | 10 464 |
+| Conv 3×3 + BN | 64 × 3 × 23 | 27 776 |
+| Projection | 64 | 8 256 |
+| BiGRU (32 par sens) | N × 64 | 18 816 |
+| Attention à porte | 64 | 4 193 |
+| Classifieur | 2 | 2 146 |
+| **Total** | | **73 043** |
 
 ## Données
 
-- [PhysioNet/CinC Challenge 2016](https://physionet.org/content/challenge-2016/1.0.0/), dossiers `training-a` à `training-f` (3 240 enregistrements). Les données ne sont pas incluses dans ce dépôt.
-- Découpage par enregistrement : 2 754 pour le développement (5 plis) et 486 pour le test.
+[PhysioNet/CinC Challenge 2016](https://physionet.org/content/challenge-2016/1.0.0/), dossiers `training-a` à `training-f` (3 240 enregistrements). Les données ne sont pas incluses dans le dépôt.
 
-## Méthode
-
-1. **Prétraitement** : filtre passe-bande Butterworth (25–400 Hz), normalisation, segments de 3 s avec 50 % de recouvrement.
-2. **Caractéristiques** : 13 MFCC, delta et delta-delta (tenseur 3 × 13 × 94).
-3. **Modèle** : convolutions multi-échelles, BiGRU, attention à porte (73 043 paramètres).
-4. **Entraînement** : validation croisée stratifiée à 5 plis, ensemble des 5 modèles.
-5. **Compression** : élèves distillés (×0,5 et ×0,25), FP16 et INT8.
+Le découpage se fait **par enregistrement**, avant la segmentation : 2 754 pour le développement (5 plis stratifiés) et 486 pour le test.
 
 ## Notebooks (à exécuter dans l’ordre)
 
@@ -22,39 +57,52 @@ Classification d’enregistrements PCG en **normal / anormal** (PhysioNet/CinC C
 | `01_Pre_Processing_PCG.ipynb` | Lecture, filtrage, segmentation, découpage, MFCC |
 | `02_Data_Preparation_CNN_MIL.ipynb` | Construction des sacs MIL et des plis |
 | `03_Model_CNN_MIL.ipynb` | Entraînement, validation croisée, test |
-| `04_Compression_Distillation_Quantification_v2.ipynb` | Distillation, quantification, comparaison |
+| `04_Compression_Distillation_Quantification_v2.ipynb` | Distillation, FP16, INT8 |
+| `05_Validation_experimentale.ipynb` | Export ONNX, INT8 statique, mesures isolées |
 
-Les dossiers `../Processed_Data`, `../Models` et `../Results` sont utilisés pour les fichiers intermédiaires, les modèles et les résultats.
+```text
+../Processed_Data/   données préparées
+../Models/           poids entraînés
+../Results/          résultats
+Optimisation/              modèles ONNX et scripts de mesure (créé par le notebook 05)
+```
 
 ## Installation
 
 ```bash
-pip install numpy pandas scipy librosa scikit-learn torch matplotlib seaborn jupyter
+python -m venv venv
+source venv/bin/activate        # Windows : venv\Scripts\activate
+pip install numpy pandas scipy librosa scikit-learn torch matplotlib seaborn jupyter onnx onnxruntime psutil
 ```
+
+## Entraînement
+
+AdamW (lr 1e-3, weight decay 1e-2), lots de 16 enregistrements, 40 époques au plus, arrêt précoce (patience 8 sur l’AUC de validation), entropie croisée pondérée, augmentation des données.
 
 ## Résultats
 
-**Validation croisée (5 plis, seuil 0,5)** : MAcc 89,19 ± 1,08 %, AUC 0,9642 ± 0,0052.
+**Validation croisée (5 plis, seuil 0,5)** : MAcc 89,19 ± 1,08 % ; AUC 0,9642 ± 0,0052.
 
-**Test, ensemble des 5 modèles (seuil 0,37, choisi sur la validation)** :
+**Test (486 enregistrements)** : le seuil 0,37 de l’ensemble a été choisi sur la validation.
 
-| Sensibilité | Spécificité | MAcc | AUC |
-|---|---|---|---|
-| 95,96 % | 81,40 % | 88,68 % | 0,9712 |
+### Compression et déploiement (seuil 0,5, PC, 1 thread)
 
-**Compression (test, seuil 0,5)** :
+| Modèle ONNX | Taille (Ko) | Mémoire ajoutée (Mo) | Latence par segment (ms) | MAcc test |
+|---|---|---|---|---|
+| Référence FP32 | 292,5 | 31,2 | 0,227 | 87,83 % |
+| Référence INT8 | 159,6 | 21,9 | 0,658 | 87,96 % |
+| Élève ×0,5 FP32 | 80,8 | 13,7 | 0,143 | 88,71 % |
+| Élève ×0,5 INT8 | 50,9 | 13,7 | 0,307 | 88,71 % |
+| Élève ×0,25 FP32 | 26,8 | 13,1 | 0,118 | 89,36 % |
+| Élève ×0,25 INT8 | 23,0 | 9,8 | 0,486 | 89,36 % |
 
-| Modèle | Paramètres | Poids (Kio) | MAcc |
-|---|---|---|---|
-| Ensemble | 365 215 | 1504,5 | 89,49 % |
-| Référence (1 pli) | 73 043 | 300,9 | 87,83 % |
-| Élève ×0,5 | 18 827 | 88,4 | 88,71 % |
-| Élève ×0,25 | 4 991 | 33,9 | 89,36 % |
-| Élève ×0,25 FP16 | 4 991 | 22,3 | 89,36 % |
+L’INT8 statique ne concerne que l’encodeur CNN (la tête reste en float32). Il réduit la taille des fichiers, mais il est **plus lent** que le FP32 sur le PC testé.
 
-## Limites
+## Mesurer sur Raspberry Pi
 
-- Les élèves sont entraînés sur un seul pli : leur gain sur la référence n’est pas démontré.
-- Les performances varient selon la source des enregistrements, ce qui limite la généralisation.
-- La latence n’a pas été mesurée sur un appareil embarqué.
-- Projet académique : ce n’est pas un outil de diagnostic médical.
+```bash
+pip3 install numpy onnxruntime psutil
+cd deploy
+python3 run_all.py --label pi
+```
+
