@@ -43,6 +43,9 @@ variables:
   MLFLOW_TRACKING_URI: 'http://127.0.0.1:5000'
   OUTPUT_DIR: '$(Build.ArtifactStagingDirectory)\training'
 
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: 'utf-8'
+
 stages:
 
   - stage: Training
@@ -86,6 +89,9 @@ stages:
               $env:MLFLOW_TRACKING_URI = "$(MLFLOW_TRACKING_URI)"
               $env:MLFLOW_REGISTRY_URI = "$(MLFLOW_TRACKING_URI)"
 
+              $env:PYTHONUTF8 = "1"
+              $env:PYTHONIOENCODING = "utf-8"
+
               & "$(VENV_PATH)\Scripts\python.exe" -u -m Scripts.train `
                 --model "${{ parameters.model }}" `
                 --mode smoke `
@@ -95,7 +101,9 @@ stages:
                 --seed "${{ parameters.seed }}" `
                 --output-dir "$(OUTPUT_DIR)"
 
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if ($LASTEXITCODE -ne 0) {
+                  exit $LASTEXITCODE
+              }
 
             displayName: "Run model training"
 
